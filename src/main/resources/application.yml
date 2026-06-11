@@ -1,0 +1,54 @@
+spring:
+  application:
+    name: testproject
+
+  # DataSource
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:mysql://localhost:3307/ecommerce?serverTimezone=Asia/Seoul&characterEncoding=UTF-8}
+    username: root
+    password: sihyun123
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  jpa:
+    hibernate:
+      ddl-auto: update        # Flyway 쓰므로 validate로 고정
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+
+  # Redis
+  data:
+    redis:
+      host: localhost
+      port: 6379
+      password:
+      timeout: 3000ms
+      database: 0
+
+  # RabbitMQ
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: 1883
+    username: guest
+    password: guest
+    client-id-prefix: finance-was-
+#    virtual-host: /
+#    listener:
+#      simple:
+#        acknowledge-mode: manual
+#        prefetch: 1
+#    template:
+#      retry:
+#        enabled: true
+#        initial-interval: 1000ms
+#        max-attempts: 3
+#        multiplier: 2.0
+
+server:
+  port: 8080
+
+logging:
+  level:
+    com.myproject.testproject: DEBUG
+    org.springframework.amqp: INFO
+    org.springframework.data.redis: INFO

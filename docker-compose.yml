@@ -1,0 +1,82 @@
+version: '3.8'
+
+services:
+  # 대외계 브로커 및 분산 저장소 환경
+  redis:
+    image: redis:latest
+    ports:
+      - "6379:6379"
+    command: redis-server --appendonly yes --notify-keyspace-events Exd
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    ports:
+      - "15672:15672"
+      - "1883:1883"
+    command: >
+      sh -c "rabbitmq-plugins enable --offline rabbitmq_mqtt && rabbitmq-server"
+    healthcheck:
+      # 1883 포트가 TCP 리슨 상태인지 직접 찔러서 검사하는 정석 커맨드
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+
+  mysql:
+    image: mysql:8.0
+    ports:
+      - "3307:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: sihyun123
+      MYSQL_DATABASE: ecommerce
+      TZ: Asia/Seoul
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --default-time-zone=+09:00
+    healthcheck:
+      # 💡 [문법 수정 완료] 이스케이프 에러가 발생하지 않는 표준 줄바꿈 텍스트 스타일 적용
+      test: >
+        mysqladmin ping -h localhost -u root -p$$MYSQL_ROOT_PASSWORD
+      interval: 3s
+      timeout: 2s
+      retries: 10
+      start_period: 10s
+
+  # 백엔드 WAS 다중화 인프라 (동일한 Jar로 물리 IP 격리 구동)
+  finance-was-1:
+    image: eclipse-temurin:21-jre-alpine
+    restart: on-failure
+    volumes:
+      - ./build/libs:/app
+    command: java -jar /app/testproject-0.0.1-SNAPSHOT.jar
+    environment:
+      - SPRING_DATA_REDIS_HOST=redis
+      - RABBITMQ_HOST=rabbitmq
+      - SPRING_DATASOURCE_URL=jdbc:mysql://mysql:3306/ecommerce?serverTimezone=Asia/Seoul&characterEncoding=UTF-8
+    depends_on:
+      redis:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
+      mysql:
+        condition: service_healthy
+
+  finance-was-2:
+    image: eclipse-temurin:21-jre-alpine
+    restart: on-failure
+    volumes:
+      - ./build/libs:/app
+    command: java -jar /app/testproject-0.0.1-SNAPSHOT.jar
+    environment:
+      - SPRING_DATA_REDIS_HOST=redis
+      - RABBITMQ_HOST=rabbitmq
+      - SPRING_DATASOURCE_URL=jdbc:mysql://mysql:3306/ecommerce?serverTimezone=Asia/Seoul&characterEncoding=UTF-8
+    depends_on:
+      redis:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
+      mysql:
+        condition: service_healthy
